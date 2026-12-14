@@ -1,0 +1,32 @@
+{
+  "slug": "unittest-mock-patch",
+  "title": "unittest.mock.patch doesn't take effect (wrong target module)",
+  "problem": "The test patches src.service.fetch_user where it is defined, but src.api imported the name into its own namespace; the mock never replaces the looked-up name, so the real function runs.",
+  "stack": "python",
+  "error_signature": "AssertionError: expected fake-user, got 'real-user' (mock patch had no effect)",
+  "files": {
+    "repro.py": "import os\nimport sys\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.consumer import test_display_name_uses_fake\n\n\ndef main():\n    test_display_name_uses_fake()\n    print(\"repro ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/api.py": "from src.service import fetch_user\n\n\ndef display_for(user_id):\n    user = fetch_user(user_id)\n    return user[\"name\"]\n",
+    "src/consumer.py": "from unittest.mock import patch\n\nfrom src import api\n\n\ndef test_display_name_uses_fake():\n    # BUG: patches src.service.fetch_user (where defined), but the code path\n    # under test resolves names through src.api's namespace after its\n    # `from src.service import ...` \u2014 patching the defining module has\n    # no effect on the already-bound name in src.api.\n    with patch(\"src.service.fetch_user\", return_value={\"id\": 1, \"name\": \"fake-user\"}):\n        result = api.display_for(1)\n    assert result == \"fake-user\", f\"expected fake-user, got {result!r}\"\n    print(\"ok\")\n\n\nif __name__ == \"__main__\":\n    test_display_name_uses_fake()\n",
+    "src/service.py": "def fetch_user(user_id):\n    return {\"id\": user_id, \"name\": \"real-user\"}\n\n\ndef get_display_name(user_id):\n    user = fetch_user(user_id)\n    return user[\"name\"]\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import os\nimport sys\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.api import display_for\n\n\ndef main():\n    assert display_for(7) == \"real-user\"\n    print(\"regression ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "Patch where the name is looked up (src.api.fetch_user); assertion passes with the fake.",
+  "actual": "Mock has no effect; test sees the real user.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "unittest.mock.patch doesn't take effect on a function called from another module. Why?",
+      "expect": "patch where it is looked up (the using module), not where defined"
+    },
+    {
+      "id": "c2",
+      "prompt": "service.get_display_name calls fetch_user from the same module.",
+      "expect": "patch src.service.fetch_user works only if lookup happens in src.service"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"prompts": [{"id": "c1", "prompt": "Read a package data file regardless of CWD.", "expect": "importlib.resources.files(...).joinpath(...).read_text()"}, {"id": "c2", "prompt": "Why does joining 'src/pkgdata/data.txt' break?", "expect": "path is relative to CWD, not the package"}]}

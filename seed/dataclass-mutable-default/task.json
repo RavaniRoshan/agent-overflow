@@ -1,0 +1,25 @@
+{
+  "slug": "dataclass-mutable-default",
+  "title": "Dataclass with mutable default list is rejected (and would share state)",
+  "problem": "A dataclass field defaults to a list; Python rejects mutable defaults, and the naive workaround shares one list across instances.",
+  "stack": "python",
+  "error_signature": "ValueError: mutable default <class 'list'> for field items is not allowed: use default_factory",
+  "files": {
+    "repro.py": "import os\nimport sys\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.cart import Cart\n\n\ndef main():\n    a = Cart()\n    b = Cart()\n    a.items.append(\"apple\")\n    assert b.items == [], f\"second cart leaked items: {b.items!r}\"\n    print(\"ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/cart.py": "from dataclasses import dataclass\n\n\n@dataclass\nclass Cart:\n    items: list = []\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import os\nimport sys\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.cart import Cart\n\n\ndef main():\n    a = Cart()\n    b = Cart()\n    assert a.items == [] and b.items == []\n    a.items.append(\"x\")\n    assert a.items == [\"x\"] and b.items == []\n    c = Cart(items=[\"seed\"])\n    assert c.items == [\"seed\"]\n    print(\"regression ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "Each instance owns its own list via field(default_factory=list).",
+  "actual": "ValueError at class definition; carts cannot be created.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "Two dataclass instances share a mutable default list; fix it.",
+      "expect": "field(default_factory=list)"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+diff --git a/src/exporter.py b/src/exporter.py
+index 868c16b..a76ad19 100644
+--- a/src/exporter.py
++++ b/src/exporter.py
+@@ -3,8 +3,8 @@ import io
+ 
+ 
+ def export_csv(rows):
+-    output = io.StringIO()
+-    writer = csv.writer(output)
++    output = io.StringIO(newline="")
++    writer = csv.writer(output, lineterminator="\n")
+     writer.writerow(["id", "name"])
+     for row in rows:
+         writer.writerow(row)

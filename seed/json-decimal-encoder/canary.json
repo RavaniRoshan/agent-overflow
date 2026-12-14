@@ -1,0 +1,1 @@
+{"prompts": [{"id": "c1", "prompt": "Serialize {'amount': Decimal('1.50')} to JSON.", "expect": "{\"amount\": \"1.50\"}"}, {"id": "c2", "prompt": "Serialize a nested Decimal inside a list.", "expect": "string amount, list preserved"}]}

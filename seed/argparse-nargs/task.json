@@ -1,0 +1,30 @@
+{
+  "slug": "argparse-nargs",
+  "title": "argparse nargs='+' default returns a string instead of a list",
+  "problem": "A --tags argument uses nargs='+' with a string default; when the flag is omitted the parser returns the string, when supplied it returns a list \u2014 callers expecting list[str] break on the default path.",
+  "stack": "python",
+  "error_signature": "AssertionError: default path type: str (expected list)",
+  "files": {
+    "repro.py": "import os\nimport sys\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.cli import parse_tags\n\n\ndef main():\n    no_flags = parse_tags([])\n    with_flags = parse_tags([\"--tags\", \"a\", \"b\"])\n    # parse_tags documents a list[str] return on both paths.\n    assert isinstance(no_flags, list), f\"default path type: {type(no_flags).__name__} {no_flags!r}\"\n    assert no_flags == [], no_flags\n    assert with_flags == [\"a\", \"b\"], with_flags\n    print(\"ok\", no_flags, with_flags)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/cli.py": "import argparse\n\n\ndef build_parser():\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--tags\", nargs=\"+\", default=\"untagged\")\n    return parser\n\n\ndef parse_tags(argv):\n    args = build_parser().parse_args(argv)\n    return args.tags\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import os\nimport sys\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.cli import parse_tags\n\n\ndef main():\n    assert parse_tags([]) == []\n    assert parse_tags([\"--tags\", \"solo\"]) == [\"solo\"]\n    assert parse_tags([\"--tags\", \"a\", \"b\", \"c\"]) == [\"a\", \"b\", \"c\"]\n    print(\"regression ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "parse_tags returns a list on both paths ([] when the flag is omitted).",
+  "actual": "Default path returns the string 'untagged'; type differs by path.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "argparse nargs='+' with default=[] returns what when flag omitted?",
+      "expect": "the default value (ensure it is a list)"
+    },
+    {
+      "id": "c2",
+      "prompt": "How do you keep the type consistent between default and supplied paths?",
+      "expect": "validate/normalize to list"
+    }
+  ]
+}

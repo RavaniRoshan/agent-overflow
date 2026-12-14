@@ -1,0 +1,18 @@
+diff --git a/src/timestamps.py b/src/timestamps.py
+index 6b03882..5977e2e 100644
+--- a/src/timestamps.py
++++ b/src/timestamps.py
+@@ -1,3 +1,12 @@
++from datetime import timezone
++
++
++def _as_utc(dt):
++    if dt.tzinfo is None:
++        return dt.replace(tzinfo=timezone.utc)
++    return dt.astimezone(timezone.utc)
++
++
+ def sort_events(events):
+     """Return events sorted by their 'at' timestamp."""
+-    return sorted(events, key=lambda e: e["at"])
++    return sorted(events, key=lambda e: _as_utc(e["at"]))

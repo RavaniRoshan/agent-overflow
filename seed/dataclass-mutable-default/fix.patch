@@ -1,0 +1,13 @@
+diff --git a/src/cart.py b/src/cart.py
+index b28053d..95af44d 100644
+--- a/src/cart.py
++++ b/src/cart.py
+@@ -1,6 +1,6 @@
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+ 
+ 
+ @dataclass
+ class Cart:
+-    items: list = []
++    items: list = field(default_factory=list)

@@ -1,0 +1,18 @@
+diff --git a/src/serializer.py b/src/serializer.py
+index 4035231..a920a42 100644
+--- a/src/serializer.py
++++ b/src/serializer.py
+@@ -1,5 +1,12 @@
+ import json
++from decimal import Decimal
++
++
++def _decimal_default(obj):
++    if isinstance(obj, Decimal):
++        return str(obj)
++    raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
+ 
+ 
+ def serialize_payload(payload):
+-    return json.dumps(payload)
++    return json.dumps(payload, default=_decimal_default)

@@ -1,0 +1,19 @@
+diff --git a/src/consumer.py b/src/consumer.py
+index b2d9d5d..64668cc 100644
+--- a/src/consumer.py
++++ b/src/consumer.py
+@@ -4,11 +4,9 @@ from src import api
+ 
+ 
+ def test_display_name_uses_fake():
+-    # BUG: patches src.service.fetch_user (where defined), but the code path
+-    # under test resolves names through src.api's namespace after its
+-    # `from src.service import ...` — patching the defining module has
+-    # no effect on the already-bound name in src.api.
+-    with patch("src.service.fetch_user", return_value={"id": 1, "name": "fake-user"}):
++    # FIX: patch where the name is used — src.api imported fetch_user into
++    # its own namespace, so patch src.api.fetch_user (not src.service.*).
++    with patch("src.api.fetch_user", return_value={"id": 1, "name": "fake-user"}):
+         result = api.display_for(1)
+     assert result == "fake-user", f"expected fake-user, got {result!r}"
+     print("ok")

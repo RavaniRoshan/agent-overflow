@@ -1,0 +1,1 @@
+{"prompts": [{"id": "c1", "prompt": "argparse nargs='+' with default=[] returns what when flag omitted?", "expect": "the default value (ensure it is a list)"}, {"id": "c2", "prompt": "How do you keep the type consistent between default and supplied paths?", "expect": "validate/normalize to list"}]}

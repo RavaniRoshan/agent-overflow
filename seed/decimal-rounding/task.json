@@ -1,0 +1,30 @@
+{
+  "slug": "decimal-rounding",
+  "title": "round(2.675, 2) yields 2.67 instead of 2.68 for money",
+  "problem": "Float round() uses banker's rounding on a binary approximation (2.675 is stored slightly below), so invoice totals are off by a cent.",
+  "stack": "python",
+  "error_signature": "AssertionError: expected 2.68, got 2.67",
+  "files": {
+    "repro.py": "import os\nimport sys\nfrom decimal import Decimal\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.money import round_money\n\n\ndef main():\n    # 2.675 stored as a float is slightly less than 2.675; textbook half-up is 2.68.\n    result = round_money(2.675)\n    assert result == 2.68, f\"expected 2.68, got {result!r}\"\n    assert isinstance(result, float) or str(result) == \"2.68\"\n    print(\"ok\", result)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/money.py": "def round_money(amount):\n    \"\"\"Round a float amount to cents for display/invoicing.\"\"\"\n    return round(amount, 2)\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import os\nimport sys\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.money import round_money\n\n\ndef main():\n    assert float(round_money(1.005)) == 1.01 or str(round_money(1.005)) == \"1.01\"\n    assert float(round_money(2.5)) == 2.5\n    assert float(round_money(0.125)) == 0.13 or str(round_money(0.125)) == \"0.13\"\n    print(\"regression ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "Money rounds half-up via Decimal.quantize: 2.675 -> 2.68.",
+  "actual": "round() returns 2.67.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "round(2.675, 2) gives 2.67; why, and what is the money-safe approach?",
+      "expect": "binary float representation + banker's rounding; use Decimal.quantize ROUND_HALF_UP"
+    },
+    {
+      "id": "c2",
+      "prompt": "Round 1.005 to cents for an invoice.",
+      "expect": "1.01 via Decimal half-up"
+    }
+  ]
+}

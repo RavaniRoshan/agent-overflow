@@ -1,0 +1,30 @@
+{
+  "slug": "json-decimal-encoder",
+  "title": "json.dumps raises TypeError on Decimal values",
+  "problem": "Amounts are Decimal; the API serializer crashes with TypeError: Object of type Decimal is not JSON serializable.",
+  "stack": "python",
+  "error_signature": "TypeError: Object of type Decimal is not JSON serializable",
+  "files": {
+    "repro.py": "import json\nimport os\nimport sys\nfrom decimal import Decimal\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.serializer import serialize_payload\n\n\ndef main():\n    payload = {\"amount\": Decimal(\"1.50\"), \"items\": [Decimal(\"2.00\")]}\n    out = serialize_payload(payload)\n    data = json.loads(out)\n    assert data[\"amount\"] == \"1.50\", f\"unexpected amount: {data['amount']!r}\"\n    assert data[\"items\"] == [\"2.00\"], f\"unexpected items: {data['items']!r}\"\n    print(\"ok\", out)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/serializer.py": "import json\n\n\ndef serialize_payload(payload):\n    return json.dumps(payload)\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import os\nimport sys\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.serializer import serialize_payload\n\n\ndef main():\n    assert serialize_payload({\"a\": 1}) == '{\"a\": 1}'\n    assert serialize_payload({\"a\": \"x\", \"b\": [True, None]}) == '{\"a\": \"x\", \"b\": [true, null]}'\n    assert serialize_payload({\"nested\": {\"n\": 2}}) == '{\"nested\": {\"n\": 2}}'\n    print(\"regression ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "The payload serializes with Decimal amounts as strings; nested Decimals in lists also serialize.",
+  "actual": "TypeError at json.dumps; the request fails with a 500.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "Serialize {'amount': Decimal('1.50')} to JSON.",
+      "expect": "{\"amount\": \"1.50\"}"
+    },
+    {
+      "id": "c2",
+      "prompt": "Serialize a nested Decimal inside a list.",
+      "expect": "string amount, list preserved"
+    }
+  ]
+}

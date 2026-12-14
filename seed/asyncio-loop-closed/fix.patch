@@ -1,0 +1,21 @@
+diff --git a/src/client.py b/src/client.py
+index 38535de..08b08a9 100644
+--- a/src/client.py
++++ b/src/client.py
+@@ -2,15 +2,8 @@ import asyncio
+ 
+ 
+ class FetchClient:
+-    def __init__(self):
+-        self._loop = asyncio.new_event_loop()
+-        asyncio.set_event_loop(self._loop)
+-
+     async def _fetch(self, name):
+         return f"ok:{name}"
+ 
+     def fetch(self, name):
+-        try:
+-            return self._loop.run_until_complete(self._fetch(name))
+-        finally:
+-            self._loop.close()
++        return asyncio.run(self._fetch(name))

@@ -1,0 +1,32 @@
+{
+  "slug": "importlib-resource-missing",
+  "title": "Package data file not found when CWD differs from package dir",
+  "problem": "read_resource_text builds 'src/pkgdata/data.txt' relative to the current working directory, so it fails with FileNotFoundError whenever the process runs from elsewhere.",
+  "stack": "python",
+  "error_signature": "FileNotFoundError: [Errno 2] No such file or directory: 'src/pkgdata/data.txt'",
+  "files": {
+    "repro.py": "import os\nimport sys\nimport tempfile\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.loader import read_resource_text\n\n\ndef main():\n    # Run from a different working directory, as a real consumer would.\n    with tempfile.TemporaryDirectory() as scratch:\n        prev = os.getcwd()\n        os.chdir(scratch)\n        try:\n            text = read_resource_text()\n        finally:\n            os.chdir(prev)\n    assert text == \"hello-from-resource\\n\", repr(text)\n    print(\"ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/loader.py": "import os\n\n\ndef read_resource_text():\n    # BUG: builds a filesystem path relative to CWD instead of using the\n    # importlib.resources API, so it breaks whenever CWD is not the package dir.\n    path = os.path.join(\"src\", \"pkgdata\", \"data.txt\")\n    with open(path, \"r\", encoding=\"utf-8\") as fh:\n        return fh.read()\n",
+    "src/pkgdata/__init__.py": "RESOURCE_NAME = \"pkgdata\"\n",
+    "src/pkgdata/data.txt": "hello-from-resource\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import os\nimport sys\nimport tempfile\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.loader import read_resource_text\n\n\ndef main():\n    with tempfile.TemporaryDirectory() as scratch:\n        prev = os.getcwd()\n        os.chdir(scratch)\n        try:\n            text = read_resource_text()\n        finally:\n            os.chdir(prev)\n    assert text.strip() == \"hello-from-resource\"\n    print(\"regression ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "The resource is read via importlib.resources regardless of CWD.",
+  "actual": "FileNotFoundError when CWD is not the package parent.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "Read a package data file regardless of CWD.",
+      "expect": "importlib.resources.files(...).joinpath(...).read_text()"
+    },
+    {
+      "id": "c2",
+      "prompt": "Why does joining 'src/pkgdata/data.txt' break?",
+      "expect": "path is relative to CWD, not the package"
+    }
+  ]
+}

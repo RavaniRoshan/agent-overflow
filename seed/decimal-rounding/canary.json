@@ -1,0 +1,1 @@
+{"prompts": [{"id": "c1", "prompt": "round(2.675, 2) gives 2.67; why, and what is the money-safe approach?", "expect": "binary float representation + banker's rounding; use Decimal.quantize ROUND_HALF_UP"}, {"id": "c2", "prompt": "Round 1.005 to cents for an invoice.", "expect": "1.01 via Decimal half-up"}]}

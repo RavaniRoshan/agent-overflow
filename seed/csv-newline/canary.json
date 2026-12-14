@@ -1,0 +1,1 @@
+{"prompts": [{"id": "c1", "prompt": "Why does csv.writer on StringIO emit blank lines / CR characters?", "expect": "use newline='' on the file and lineterminator='\\n' or newline='' semantics"}, {"id": "c2", "prompt": "Portable CSV output across platforms.", "expect": "newline='' when writing to files"}]}

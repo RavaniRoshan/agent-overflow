@@ -1,0 +1,30 @@
+{
+  "slug": "datetime-naive-aware",
+  "title": "Sorting naive and aware datetimes raises TypeError",
+  "problem": "Events mix naive and timezone-aware timestamps; sorting them raises TypeError: can't compare offset-naive and offset-aware datetimes.",
+  "stack": "python",
+  "error_signature": "TypeError: can't compare offset-naive and offset-aware datetimes",
+  "files": {
+    "repro.py": "import os\nimport sys\nfrom datetime import datetime, timezone\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.timestamps import sort_events\n\n\ndef main():\n    events = [\n        {\"name\": \"aware\", \"at\": datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)},\n        {\"name\": \"naive\", \"at\": datetime(2026, 1, 1, 11, 0)},\n    ]\n    ordered = sort_events(events)\n    assert [e[\"name\"] for e in ordered] == [\"naive\", \"aware\"], ordered\n    print(\"ok\", [e[\"name\"] for e in ordered])\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/timestamps.py": "def sort_events(events):\n    \"\"\"Return events sorted by their 'at' timestamp.\"\"\"\n    return sorted(events, key=lambda e: e[\"at\"])\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import os\nimport sys\nfrom datetime import datetime, timedelta, timezone\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.timestamps import sort_events\n\n\ndef main():\n    events = [\n        {\"name\": \"b\", \"at\": datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)},\n        {\"name\": \"a\", \"at\": datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)},\n    ]\n    assert [e[\"name\"] for e in sort_events(events)] == [\"a\", \"b\"]\n    # aware offsets normalize to UTC: 12:00+02:00 == 10:00Z\n    from datetime import timezone as tz\n    events2 = [\n        {\"name\": \"x\", \"at\": datetime(2026, 1, 1, 12, 0, tzinfo=tz(timedelta(hours=2)))},\n        {\"name\": \"y\", \"at\": datetime(2026, 1, 1, 9, 30, tzinfo=timezone.utc)},\n    ]\n    assert [e[\"name\"] for e in sort_events(events2)] == [\"y\", \"x\"]\n    assert sort_events([]) == []\n    print(\"regression ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "All timestamps are normalized to UTC before comparison; naive ones are treated as UTC.",
+  "actual": "TypeError at sort time; the timeline endpoint crashes.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "Sort events with naive and aware datetimes.",
+      "expect": "normalized to UTC before compare"
+    },
+    {
+      "id": "c2",
+      "prompt": "Two events, one with +02:00 offset.",
+      "expect": "offset normalized to UTC"
+    }
+  ]
+}

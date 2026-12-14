@@ -1,0 +1,1 @@
+{"prompts": [{"id": "c1", "prompt": "Two dataclass instances share a mutable default list; fix it.", "expect": "field(default_factory=list)"}]}

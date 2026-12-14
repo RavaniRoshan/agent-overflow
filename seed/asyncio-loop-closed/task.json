@@ -1,0 +1,30 @@
+{
+  "slug": "asyncio-loop-closed",
+  "title": "Second asyncio.run on a cached client hits a closed event loop",
+  "problem": "A long-lived client caches one event loop and closes it after the first call; the second fetch raises RuntimeError: Event loop is closed.",
+  "stack": "python",
+  "error_signature": "RuntimeError: Event loop is closed",
+  "files": {
+    "repro.py": "import os\nimport sys\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.client import FetchClient\n\n\ndef main():\n    client = FetchClient()\n    first = client.fetch(\"a\")\n    assert first == \"ok:a\", first\n    second = client.fetch(\"b\")\n    assert second == \"ok:b\", second\n    print(\"ok\", first, second)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/client.py": "import asyncio\n\n\nclass FetchClient:\n    def __init__(self):\n        self._loop = asyncio.new_event_loop()\n        asyncio.set_event_loop(self._loop)\n\n    async def _fetch(self, name):\n        return f\"ok:{name}\"\n\n    def fetch(self, name):\n        try:\n            return self._loop.run_until_complete(self._fetch(name))\n        finally:\n            self._loop.close()\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import os\nimport sys\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.client import FetchClient\n\n\ndef main():\n    client = FetchClient()\n    assert client.fetch(\"one\") == \"ok:one\"\n    assert client.fetch(\"two\") == \"ok:two\"\n    other = FetchClient()\n    assert other.fetch(\"three\") == \"ok:three\"\n    print(\"regression ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "The client can be called repeatedly; each fetch runs cleanly.",
+  "actual": "First call succeeds, second raises RuntimeError: Event loop is closed.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "A cached asyncio client reuses one event loop for run_until_complete calls.",
+      "expect": "fresh loop per call or asyncio.run"
+    },
+    {
+      "id": "c2",
+      "prompt": "Second call on the same client instance.",
+      "expect": "succeeds without closed-loop error"
+    }
+  ]
+}

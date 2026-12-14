@@ -1,0 +1,13 @@
+diff --git a/src/cli.py b/src/cli.py
+index e1b5f22..233265f 100644
+--- a/src/cli.py
++++ b/src/cli.py
+@@ -3,7 +3,7 @@ import argparse
+ 
+ def build_parser():
+     parser = argparse.ArgumentParser()
+-    parser.add_argument("--tags", nargs="+", default="untagged")
++    parser.add_argument("--tags", nargs="+", default=[])
+     return parser
+ 
+ 

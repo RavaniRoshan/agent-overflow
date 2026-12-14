@@ -1,0 +1,2 @@
+{"prompts": [{"id": "c1", "prompt": "Does `with sqlite3.connect(path) as conn:` close the connection?", "expect": "no, it only commits/rolls back; close explicitly"}, {"id": "c2", "prompt": "Second writer after a with block.", "expect": "succeeds"}
+]}

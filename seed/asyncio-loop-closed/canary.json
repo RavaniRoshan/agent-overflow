@@ -1,0 +1,1 @@
+{"prompts": [{"id": "c1", "prompt": "A cached asyncio client reuses one event loop for run_until_complete calls.", "expect": "fresh loop per call or asyncio.run"}, {"id": "c2", "prompt": "Second call on the same client instance.", "expect": "succeeds without closed-loop error"}]}

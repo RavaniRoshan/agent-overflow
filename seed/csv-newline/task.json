@@ -1,0 +1,30 @@
+{
+  "slug": "csv-newline",
+  "title": "CSV output contains carriage returns / blank rows",
+  "problem": "csv.writer defaults to \\r\\n line terminators; writing to a StringIO without newline='' semantics leaves CR characters in the output that break strict downstream parsers.",
+  "stack": "python",
+  "error_signature": "AssertionError: unexpected CR in output (csv row terminator)",
+  "files": {
+    "repro.py": "import csv\nimport io\nimport os\nimport sys\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.exporter import export_csv\n\n\ndef main():\n    text = export_csv([[1, \"ada\"], [2, \"grace\"]])\n    # The csv module writes \\r\\n row terminators by default; reading back\n    # must not leave embedded carriage returns or blank rows.\n    assert \"\\r\" not in text, f\"unexpected CR in output: {text!r}\"\n    parsed = list(csv.reader(io.StringIO(text)))\n    assert parsed == [[\"id\", \"name\"], [\"1\", \"ada\"], [\"2\", \"grace\"]], parsed\n    print(\"ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/exporter.py": "import csv\nimport io\n\n\ndef export_csv(rows):\n    output = io.StringIO()\n    writer = csv.writer(output)\n    writer.writerow([\"id\", \"name\"])\n    for row in rows:\n        writer.writerow(row)\n    return output.getvalue()\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import csv\nimport io\nimport os\nimport sys\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.exporter import export_csv\n\n\ndef main():\n    text = export_csv([[1, \"ada\"]])\n    assert \"\\r\" not in text\n    parsed = list(csv.reader(io.StringIO(text)))\n    assert parsed == [[\"id\", \"name\"], [\"1\", \"ada\"]], parsed\n    print(\"regression ok\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "Output uses \\n line endings and parses back to the same rows with no blank lines.",
+  "actual": "Output contains \\r\\n terminators; strict readers see stray CRs.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "Why does csv.writer on StringIO emit blank lines / CR characters?",
+      "expect": "use newline='' on the file and lineterminator='\\n' or newline='' semantics"
+    },
+    {
+      "id": "c2",
+      "prompt": "Portable CSV output across platforms.",
+      "expect": "newline='' when writing to files"
+    }
+  ]
+}

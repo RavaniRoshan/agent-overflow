@@ -1,0 +1,1 @@
+{"prompts": [{"id": "c1", "prompt": "Sort events with naive and aware datetimes.", "expect": "normalized to UTC before compare"}, {"id": "c2", "prompt": "Two events, one with +02:00 offset.", "expect": "offset normalized to UTC"}]}

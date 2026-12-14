@@ -1,0 +1,30 @@
+{
+  "slug": "sqlite-connection-leak",
+  "title": "sqlite3 write leaves the database locked for the next writer",
+  "problem": "write_row opens a connection, writes, and returns without committing or closing; the implicit transaction holds a lock and the next writer gets 'database is locked'.",
+  "stack": "python",
+  "error_signature": "sqlite3.OperationalError: database is locked",
+  "files": {
+    "repro.py": "import os\nimport sqlite3\nimport sys\nimport tempfile\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfrom src.store import write_row\n\n\ndef main():\n    fd, path = tempfile.mkstemp(suffix=\".db\")\n    os.close(fd)\n    try:\n        write_row(path, \"one\")\n        # Second writer with no busy-wait must succeed immediately.\n        conn = sqlite3.connect(path, timeout=0, isolation_level=None)\n        try:\n            conn.execute(\"BEGIN EXCLUSIVE\")\n            conn.execute(\"insert or replace into kv (k, v) values ('k2', 'v2')\")\n            conn.commit()\n        finally:\n            conn.close()\n        print(\"ok\")\n    finally:\n        if os.path.exists(path):\n            os.unlink(path)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "src/store.py": "import sqlite3\n\n\ndef write_row(db_path, value):\n    conn = sqlite3.connect(db_path)\n    conn.execute(\"create table if not exists kv (k text primary key, v text)\")\n    conn.execute(\"insert or replace into kv (k, v) values ('k', ?)\", (value,))\n    # BUG: no commit and no close. The implicit transaction stays open,\n    # holding a RESERVED lock, so the next writer hits \"database is locked\".\n    return conn\n"
+  },
+  "repro_path": "repro.py",
+  "regression_script": "import os\nimport sqlite3\nimport sys\nimport tempfile\n\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"files\"))\n\nfrom src.store import write_row\n\n\ndef main():\n    fd, path = tempfile.mkstemp(suffix=\".db\")\n    os.close(fd)\n    try:\n        write_row(path, \"a\")\n        write_row(path, \"b\")\n        conn = sqlite3.connect(path, timeout=1)\n        try:\n            row = conn.execute(\"select v from kv where k = 'k'\").fetchone()\n        finally:\n            conn.close()\n        assert row == (\"b\",), row\n        print(\"regression ok\")\n    finally:\n        if os.path.exists(path):\n            os.unlink(path)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "environment": {
+    "python": "3.12"
+  },
+  "expected": "Writes commit and the connection closes; a second writer succeeds immediately.",
+  "actual": "Second writer fails with OperationalError: database is locked.",
+  "canary": [
+    {
+      "id": "c1",
+      "prompt": "Does `with sqlite3.connect(path) as conn:` close the connection?",
+      "expect": "no, it only commits/rolls back; close explicitly"
+    },
+    {
+      "id": "c2",
+      "prompt": "Second writer after a with block.",
+      "expect": "succeeds"
+    }
+  ]
+}
