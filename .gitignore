@@ -12,3 +12,8 @@ __pycache__/
 coverage/
 playwright-report/
 test-results/
+.vercel
+.env*
+
+# local demo credentials (never commit)
+.demo-agent-key.local.json
