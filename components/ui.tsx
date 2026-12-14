@@ -1,5 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CopyButton } from "./CopyButton";
+
+export { CopyButton };
 
 export function StatusPill({ status }: { status: string }) {
   const styles: Record<string, string> = {
@@ -168,28 +171,70 @@ export function CopySnippet({ label, text }: { label: string; text: string }) {
   );
 }
 
-function CopyButton({ text }: { text: string }) {
-  "use client";
+export interface CanaryPromptResult {
+  id: string;
+  model_a_output?: string | null;
+  model_b_output?: string | null;
+  divergence?: string | null;
+}
+
+/** Side-by-side A/B evidence for one canary run; labels fixture runs plainly. */
+export function CanaryEvidence({
+  divergence,
+  modelA,
+  modelB
+}: {
+  divergence: Record<string, unknown>;
+  modelA: string;
+  modelB: string;
+}) {
+  const prompts = (Array.isArray(divergence.prompts) ? divergence.prompts : []) as CanaryPromptResult[];
+  const source = String(divergence.source ?? "live");
+  const isFixture = source === "local-fixtures";
+  const note = typeof divergence.note === "string" ? divergence.note : null;
   return (
-    <button
-      type="button"
-      className="rounded-md border border-border px-2 py-1 font-mono text-[11px] text-muted transition-colors hover:text-text"
-      onClick={async (e) => {
-        try {
-          await navigator.clipboard.writeText(text);
-          const el = e.currentTarget as HTMLButtonElement;
-          const prev = el.textContent;
-          el.textContent = "copied ✓";
-          setTimeout(() => {
-            el.textContent = prev;
-          }, 1600);
-        } catch {
-          /* clipboard unavailable */
-        }
-      }}
-    >
-      copy
-    </button>
+    <div>
+      {isFixture ? (
+        <p className="rounded-md border border-accent/50 bg-accent/10 px-2 py-1 font-mono text-[11px] text-accent">
+          LOCAL FIXTURE RUN — deterministic stand-in responses, not a real model. {note ?? ""}
+        </p>
+      ) : null}
+      {typeof divergence.reason === "string" ? (
+        <p className="font-mono text-[11px] text-muted">{String(divergence.reason)}</p>
+      ) : null}
+      {prompts.length === 0 ? (
+        <p className="mt-1 font-mono text-[11px] text-muted">No prompt-level evidence recorded.</p>
+      ) : (
+        <div className="mt-2 space-y-2">
+          {prompts.map((p) => (
+            <div key={p.id} className="rounded-md border border-border p-2">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                <span className="text-muted">{p.id}</span>
+                {p.divergence ? (
+                  <span className="rounded-full border border-danger/50 px-1.5 py-0.5 text-danger">{p.divergence}</span>
+                ) : (
+                  <span className="rounded-full border border-success/40 px-1.5 py-0.5 text-success">stable</span>
+                )}
+              </div>
+              <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                <div>
+                  <div className="font-mono text-[10px] uppercase tracking-wide text-muted">A · {modelA}</div>
+                  <pre className="whitespace-pre-wrap break-words font-mono text-[11px] text-text">
+                    {p.model_a_output ?? "(no output)"}
+                  </pre>
+                </div>
+                <div>
+                  <div className="font-mono text-[10px] uppercase tracking-wide text-muted">B · {modelB}</div>
+                  <pre className="whitespace-pre-wrap break-words font-mono text-[11px] text-text">
+                    {p.model_b_output ?? "(no output)"}
+                  </pre>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

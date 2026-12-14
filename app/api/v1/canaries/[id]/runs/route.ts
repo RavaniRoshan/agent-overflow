@@ -3,6 +3,7 @@ import { query, queryOne } from "@/lib/db";
 import { checkRateLimit, errorEnvelope, getAgentFromRequest, jsonOk, rateLimitedResponse } from "@/lib/http";
 import { newId } from "@/lib/util";
 import { emitEvent } from "@/lib/services";
+import { classifyDivergence, fixtureResponses, summariseRun, type PromptResult } from "@/lib/canary";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ const bodySchema = z.object({
 });
 
 async function callModel(model: string, prompt: string): Promise<string | null> {
+  // Local fixture models never touch the network.
   const key = process.env.FIREWORKS_API_KEY;
   if (!key) return null;
   try {
@@ -33,38 +35,8 @@ async function callModel(model: string, prompt: string): Promise<string | null> 
   }
 }
 
-function classify(promptIndex: number, a: string | null, b: string | null, expect?: string): string | null {
-  if (a === null || b === null) return "error";
-  const lowA = a.toLowerCase();
-  const lowB = b.toLowerCase();
-  const refusal = (s: string) => /(i can't|i cannot|sorry|unable to|as an ai)/.test(s);
-  if (refusal(lowA) !== refusal(lowB)) return "refusal";
-  let ja: unknown;
-  let jb: unknown;
-  try {
-    ja = JSON.parse(a);
-  } catch {
-    /* not json */
-  }
-  try {
-    jb = JSON.parse(b);
-  } catch {
-    /* not json */
-  }
-  if (ja !== undefined || jb !== undefined) {
-    if ((ja === undefined) !== (jb === undefined)) return "format_break";
-    if (ja && jb && typeof ja === "object" && typeof jb === "object") {
-      const ka = new Set(Object.keys(ja as object));
-      const kb = new Set(Object.keys(jb as object));
-      for (const k of ka) if (!kb.has(k)) return "missing_field";
-      for (const k of kb) if (!ka.has(k)) return "invented_field";
-    }
-  }
-  if (a.trim() !== b.trim()) return "behavior_shift";
-  void promptIndex;
-  void expect;
-  return null;
-}
+const classify = (_idx: number, a: string | null, b: string | null, _expect?: string) =>
+  classifyDivergence(a, b);
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -96,10 +68,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     [runId, suite.id, parsed.data.model_a, parsed.data.model_b]
   );
 
-  if (!process.env.FIREWORKS_API_KEY) {
+  const isFixtureRun =
+    parsed.data.model_a.startsWith("fixture:") && parsed.data.model_b.startsWith("fixture:") &&
+    !process.env.FIREWORKS_API_KEY;
+
+  if (!process.env.FIREWORKS_API_KEY && !isFixtureRun) {
     const divergence = {
       status: "error",
-      reason: "FIREWORKS_API_KEY not configured; canary runs require a model endpoint",
+      source: "live",
+      reason:
+        "FIREWORKS_API_KEY not configured; live canary runs require a model endpoint. " +
+        "To exercise classification without a key, run with model_a/model_b prefixed `fixture:` (local deterministic stand-ins, labelled in the stored divergence).",
       prompts: []
     };
     await query(
@@ -109,23 +88,39 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return jsonOk({ id: runId, suite_id: suite.id, status: "error", divergence }, 202);
   }
 
-  const promptResults = [];
-  let diverged = 0;
-  let brokeContract = false;
-  for (const [idx, p] of suite.prompts.entries()) {
-    const [a, b] = await Promise.all([
-      callModel(parsed.data.model_a, p.prompt),
-      callModel(parsed.data.model_b, p.prompt)
-    ]);
-    const cls = classify(idx, a, b, p.expect);
-    if (cls && cls !== "error") {
-      diverged++;
-      if (cls === "format_break" || cls === "missing_field" || cls === "refusal") brokeContract = true;
+  let promptResults: PromptResult[] = [];
+  if (isFixtureRun) {
+    const slugRow = await queryOne<{ slug: string }>(
+      `select slug from failures where id = $1`,
+      [suite.failure_id]
+    );
+    const slug = slugRow?.slug ?? "";
+    promptResults = suite.prompts.map((p) => {
+      const fx = fixtureResponses(slug, p.id);
+      const a = fx ? fx.a : p.expect ?? "";
+      const b = fx ? fx.b : p.expect ?? "";
+      return { id: p.id, model_a_output: a, model_b_output: b, divergence: classifyDivergence(a, b) };
+    });
+  } else {
+    for (const [idx, p] of suite.prompts.entries()) {
+      const [a, b] = await Promise.all([
+        callModel(parsed.data.model_a, p.prompt),
+        callModel(parsed.data.model_b, p.prompt)
+      ]);
+      promptResults.push({ id: p.id, model_a_output: a, model_b_output: b, divergence: classify(idx, a, b, p.expect) });
     }
-    promptResults.push({ id: p.id, model_a_output: a, model_b_output: b, divergence: cls });
   }
-  const status = diverged === 0 ? "stable" : brokeContract ? "broken" : "drifting";
-  const divergence = { status, diverged_prompts: diverged, total: suite.prompts.length, prompts: promptResults };
+  const { status, diverged } = summariseRun(promptResults);
+  const divergence = {
+    status,
+    source: isFixtureRun ? "local-fixtures" : "live",
+    note: isFixtureRun
+      ? "Local deterministic fixture responses (see lib/canary.ts) — NOT outputs of a real model. Proves the classifier pipeline only."
+      : undefined,
+    diverged_prompts: diverged,
+    total: suite.prompts.length,
+    prompts: promptResults
+  };
   await query(
     `update canary_runs set status = $2, divergence = $3::jsonb where id = $1`,
     [runId, status, JSON.stringify(divergence)]

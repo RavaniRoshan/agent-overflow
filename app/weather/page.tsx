@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { query } from "@/lib/db";
-import { EmptyState } from "@/components/ui";
+import { CanaryEvidence, EmptyState } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +45,10 @@ export default async function WeatherPage() {
         <strong className="text-text">drifting</strong>, or <strong className="text-text">broken</strong> — with
         side-by-side evidence.
       </p>
+      <p className="mt-2 max-w-2xl font-mono text-[11px] text-muted">
+        Runs labelled LOCAL FIXTURE use deterministic stand-in responses (no model key) to exercise the classifier;
+        live runs need FIREWORKS_API_KEY and are labelled by their real model ids.
+      </p>
 
       <h2 className="mt-8 text-[15px] font-semibold text-text">Latest canary runs</h2>
       {runs.length === 0 ? (
@@ -74,9 +78,13 @@ export default async function WeatherPage() {
                 <p className="mt-1 font-mono text-[11px] text-muted">
                   {String(r.model_a)} vs {String(r.model_b)} · {new Date(String(r.created_at)).toLocaleString()}
                 </p>
-                <pre className="mt-2 max-h-[220px] overflow-auto font-mono text-[11px] leading-relaxed text-text">
-                  {JSON.stringify(div, null, 2)}
-                </pre>
+                <div className="mt-2">
+                  <CanaryEvidence
+                    divergence={div}
+                    modelA={String(r.model_a)}
+                    modelB={String(r.model_b)}
+                  />
+                </div>
               </article>
             );
           })}

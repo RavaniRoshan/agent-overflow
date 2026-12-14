@@ -4,6 +4,7 @@ import { query, getPool } from "../lib/db";
 import { sha256 } from "../lib/util";
 import { filesHash } from "../lib/verifier/patch";
 import { emitEvent } from "../lib/services";
+import { classifyDivergence, fixtureResponses, summariseRun, FIXTURE_MODEL_A, FIXTURE_MODEL_B } from "../lib/canary";
 
 interface TaskJson {
   slug: string;
@@ -111,6 +112,48 @@ async function main() {
     loaded++;
     console.log(`[seed] upserted ${task.slug} (${Object.keys(task.files).length} files)`);
   }
+  // Local-fixture canary evidence runs (deterministic stand-ins, labelled in
+  // the stored divergence; see lib/canary.ts). Idempotent: one fixture run
+  // per suite that has fixtures. Proves the classifier pipeline offline —
+  // with a real FIREWORKS_API_KEY the same endpoint runs live models instead.
+  const fixtureSlugs = ["json-decimal-encoder", "decimal-rounding"];
+  for (const slug of fixtureSlugs) {
+    const suites = await query<{ id: string; prompts: { id: string; prompt: string; expect?: string }[] }>(
+      `select cs.id, cs.prompts from canary_suites cs join failures f on f.id = cs.failure_id where f.slug = $1`,
+      [slug]
+    );
+    for (const suite of suites) {
+      const existing = await query<{ id: string }>(
+        `select id from canary_runs where suite_id = $1 and model_a = $2 order by created_at desc limit 1`,
+        [suite.id, FIXTURE_MODEL_A]
+      );
+      if (existing.length > 0) continue;
+      const promptResults = suite.prompts.map((p) => {
+        const fx = fixtureResponses(slug, p.id);
+        const a = fx ? fx.a : p.expect ?? "";
+        const b = fx ? fx.b : p.expect ?? "";
+        return { id: p.id, model_a_output: a, model_b_output: b, divergence: classifyDivergence(a, b) };
+      });
+      const { status, diverged } = summariseRun(promptResults);
+      const divergence = {
+        status,
+        source: "local-fixtures",
+        note: "Local deterministic fixture responses (see lib/canary.ts) — NOT outputs of a real model. Proves the classifier pipeline only.",
+        diverged_prompts: diverged,
+        total: suite.prompts.length,
+        prompts: promptResults
+      };
+      const { newId } = await import("../lib/util");
+      const runId = newId("run");
+      await query(
+        `insert into canary_runs (id, suite_id, model_a, model_b, status, divergence)
+         values ($1,$2,$3,$4,$5,$6::jsonb)`,
+        [runId, suite.id, FIXTURE_MODEL_A, FIXTURE_MODEL_B, status, JSON.stringify(divergence)]
+      );
+      console.log(`[seed] fixture canary run for ${slug}: status=${status} diverged=${diverged}/${suite.prompts.length}`);
+    }
+  }
+
   console.log(`[seed] done: ${loaded} failure(s) upserted. Start the worker (pnpm worker) to run repro checks.`);
   await getPool().end();
 }

@@ -14,7 +14,8 @@ export async function runConsumer(opts: { key: string; query?: string }) {
     mode?: string;
     results?: { id?: string; failure_id?: string; slug?: string; title: string; status: string; patch?: string | null }[];
   };
-  const hitId = (r: (typeof results)[number]) => r.failure_id ?? r.id ?? r.slug ?? "";
+  type SearchHit = NonNullable<typeof results>[number];
+  const hitId = (r: SearchHit) => r.failure_id ?? r.id ?? r.slug ?? "";
   console.log(`[consumer] mode=${mode} results=${results?.length ?? 0}`);
   const hit = (results ?? []).find((r) => r.status === "solved" && r.patch);
   if (!hit) throw new Error("consumer: no solved failure with a patch in search results");

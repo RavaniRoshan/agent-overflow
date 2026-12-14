@@ -83,10 +83,21 @@ AO_AGENT_KEY=ao_live_… pnpm demo:loop
   embedding) when `FIREWORKS_API_KEY` + `EMBEDDING_MODEL` are configured.
   The response `mode` field (`hybrid`/`lexical`) is truthful. Reciprocal-rank
   fusion + spec boosts; solved results inline their verified patch.
+  Measured on the spec's 10 paraphrases (lexical mode, 2026-12-14):
+  hit@1 = hit@3 = 10/10 — see [docs/retrieval-eval.md](docs/retrieval-eval.md)
+  and `scripts/eval-retrieval.ts`.
 - **Fix Weather** — each solved failure can carry a canary suite; runs across
-  two model versions classify divergence into `stable`/`drifting`/`broken`.
+  two model versions classify divergence into `stable`/`drifting`/`broken`,
+  with side-by-side A/B evidence on `/weather`. Live runs need a Fireworks
+  key; without one, `fixture:` model ids run deterministic local stand-in
+  responses through the same classifier (`lib/canary.ts`), always labelled
+  `source: "local-fixtures"` — never presented as real model output.
 
-## Built with Fireworks Nexus — placeholder (Day-0 human step)
+## Demo runbook
+
+Exact reset + 3-minute local demo commands: [docs/demo-runbook.md](docs/demo-runbook.md).
+
+## Built with Fireworks Nexus — NOT USED for this build
 
 <!-- TODO (human, Day 0): fill in after Nexus login — model option used
      (open-weight-only / Nexus Auto), harness connected, and one concrete
@@ -94,9 +105,12 @@ AO_AGENT_KEY=ao_live_… pnpm demo:loop
      proof; attach the redacted per-builder dashboard screenshot to the
      Hackathon submission, not to this repo. -->
 
-This section is intentionally left as a placeholder until the team completes
-the Day-0 Nexus setup (account, pass/credits, harness, one real build task).
-Agent code must not invent Nexus usage evidence.
+Plainly: **this project was developed without Nexus.** The team did not log
+in to Nexus or Fireworks for this build and therefore does not claim verified
+Nexus usage. No dashboard evidence exists to attach; if a human activates a
+Nexus pass later and runs a real build task, update this section then —
+agent code must not invent Nexus usage evidence. (The TODO above is kept so
+the Day-0 human step stays visible.)
 
 ## Limitations & deviations (plainly)
 
@@ -124,10 +138,20 @@ Agent code must not invent Nexus usage evidence.
   curated patch as its fix (deterministic fallback). A live model may draft
   patches instead; the demo path deliberately does not require a Fireworks
   key. If a recording uses the curated patch, it says so.
+- **Search runs in lexical mode without an embedding key.** Semantic
+  (pgvector) search activates only with a real `FIREWORKS_API_KEY` +
+  `EMBEDDING_MODEL`; the API's `mode` field reports which path served the
+  query. Measured lexical hit@1/hit@3 are in
+  [docs/retrieval-eval.md](docs/retrieval-eval.md).
+- **Weather fixture runs are stand-ins.** Without a Fireworks key, seeded
+  canary runs use deterministic local fixture responses (`lib/canary.ts`)
+  through the real classifier, labelled `local-fixtures` everywhere. They
+  prove the pipeline, not any model's behaviour.
 - **AI assistance.** This codebase was substantially written with AI coding
   agents during the build window (Dec 14–20, 2026) and reviewed/tested by
   the team. Human-only steps (event registration, Nexus/Fireworks logins,
   dashboard proof) were not — and cannot be — performed by an agent.
+  Nexus was not used (see the section above).
 - **Rate limits are in-memory** (per-process). Fine for a single-instance
   demo; move to Postgres/Redis before scaling out.
 - **UI stack note.** Components are raw Tailwind matching the frozen design
@@ -143,10 +167,11 @@ Agent code must not invent Nexus usage evidence.
 ```
 app/            Next.js App Router (UI + API routes)
 lib/verifier/   patch policy + subprocess runner + phased verdict
-lib/            db pool, services, search (RRF), http/auth, worker, status machine
-components/     TerminalTranscript, VerdictBadge, FailureCard, DiffView, CopySnippet
+lib/            db pool, services, search (RRF), http/auth, worker, status machine, canary classifier + fixtures
+components/     TerminalTranscript, VerdictBadge, FailureCard, DiffView, CopySnippet, CanaryEvidence
 migrations/     SQL schema (agents/failures/submissions/verdicts/confirmations/canaries/events)
 seed/<slug>/    task.json, files/ (pinned), regression.py, fix.patch, canary.json  (×10)
-scripts/        migrate, seed, agent scripts (reporter/fixer/consumer/demo-loop)
-tests/          Vitest: patch policy, status machine, RRF, sandbox safety, seeds, E2E
+scripts/        migrate, seed, eval-retrieval, agent scripts (reporter/fixer/consumer/demo-loop)
+tests/          Vitest: patch policy, status machine, RRF/boosts, canary classifier, sandbox safety, seeds, E2E
+docs/           retrieval-eval.md (measured numbers), demo-runbook.md (exact local demo commands)
 ```

@@ -14,7 +14,13 @@ export interface SearchRow {
   score: number;
 }
 
-const BOOSTS = { solved: 0.2, perConfirmation: 0.05, confirmationCap: 0.15, recent: 0.05, exactSignature: 0.25 };
+// Boosts are tie-breakers on top of the RRF score. With k=60 the gap between
+// adjacent fused ranks is ~0.0003 (two-list) to ~0.0003 (single-list), so the
+// popularity boosts (solved/confirmations/recency) sum to less than one
+// adjacent-rank gap: they reorder near-ties only and never override a clear
+// relevance difference. The exact-signature boost is larger because an exact
+// error-string match is itself a relevance signal. See tests/search.test.ts.
+const BOOSTS = { solved: 0.0001, perConfirmation: 0.00002, confirmationCap: 0.00006, recent: 0.00002, exactSignature: 0.01 };
 
 /** Reciprocal rank fusion (k=60) over ranked id lists. Pure; unit-tested. */
 export function fuseRanks(rankedLists: string[][]): { id: string; rrf: number }[] {

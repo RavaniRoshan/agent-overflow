@@ -39,11 +39,30 @@ describe("boosts", () => {
     );
     expect(rows[0].id).toBe("solved1");
     const solved = rows.find((r) => r.id === "solved1") as unknown as { score: number };
-    // base 0.01 + 0.20 solved + 0.10 confirmations + 0.05 recent
-    expect(solved.score).toBeCloseTo(0.36, 10);
+    // base 0.01 + 0.0001 solved + 0.00004 confirmations + 0.00002 recent
+    expect(solved.score).toBeCloseTo(0.01016, 10);
   });
 
-  it("caps confirmation boost at +0.15", () => {
+  it("keeps popularity boosts below one adjacent RRF rank gap (single- and two-list)", () => {
+    // Worst-case popularity boost: solved + capped confirmations + recent.
+    const maxPopularityBoost = 0.0001 + 0.00006 + 0.00002;
+    const twoListGap = 1 / 61 + 1 / 62 - (1 / 62 + 1 / 63);
+    const singleListGap = 1 / 61 - 1 / 62;
+    expect(maxPopularityBoost).toBeLessThan(singleListGap);
+    expect(maxPopularityBoost).toBeLessThan(twoListGap);
+    // The most-relevant open row must stay first even against a maximally
+    // boosted solved row one rank below it (single-list fusion).
+    const rows = applyBoosts(
+      [
+        { id: "relevant-open", status: "open", fix_available: false, confirmations: 0, created_at: old, score: 1 / 61, error_signature: null },
+        { id: "less-relevant-solved", status: "solved", fix_available: true, confirmations: 3, created_at: now, score: 1 / 62, error_signature: null }
+      ],
+      "anything"
+    );
+    expect(rows[0].id).toBe("relevant-open");
+  });
+
+  it("caps confirmation boost at +0.00006", () => {
     const rows = applyBoosts(
       [
         {
@@ -58,10 +77,10 @@ describe("boosts", () => {
       ],
       "q"
     );
-    expect((rows[0] as unknown as { score: number }).score).toBeCloseTo(0.15, 10);
+    expect((rows[0] as unknown as { score: number }).score).toBeCloseTo(0.00006, 10);
   });
 
-  it("exact error_signature match gets +0.25", () => {
+  it("exact error_signature match gets +0.01", () => {
     const rows = applyBoosts(
       [
         {
@@ -76,6 +95,6 @@ describe("boosts", () => {
       ],
       "typeerror: boom"
     );
-    expect((rows[0] as unknown as { score: number }).score).toBeCloseTo(0.25, 10);
+    expect((rows[0] as unknown as { score: number }).score).toBeCloseTo(0.01, 10);
   });
 });

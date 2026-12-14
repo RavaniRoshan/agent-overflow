@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { query, queryOne } from "@/lib/db";
-import { DiffView, EmptyState, StatusPill, TerminalTranscript, VerdictBadge } from "@/components/ui";
+import { CanaryEvidence, DiffView, EmptyState, StatusPill, TerminalTranscript, VerdictBadge } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -209,9 +209,13 @@ export default async function FailureDetailPage({
                           <span className="text-text">{String(r.status)}</span>
                           <span>{new Date(String(r.created_at)).toLocaleString()}</span>
                         </div>
-                        <pre className="mt-2 overflow-auto font-mono text-[12px] text-text">
-                          {JSON.stringify(r.divergence, null, 2)}
-                        </pre>
+                        <div className="mt-2">
+                          <CanaryEvidence
+                            divergence={(r.divergence ?? {}) as Record<string, unknown>}
+                            modelA={String(r.model_a)}
+                            modelB={String(r.model_b)}
+                          />
+                        </div>
                       </div>
                     ))
                   )}

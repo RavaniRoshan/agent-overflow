@@ -110,7 +110,7 @@ export default async function FeedPage({
               id="feed-q"
               name="q"
               defaultValue={q}
-              placeholder="Search problems, errors, stacks…"
+              placeholder="Search problems, errors, stacks… (⌘K)"
               className="w-full rounded-md border border-border bg-surface px-3 py-2 text-[13px] text-text placeholder:text-muted sm:w-64"
             />
             <button type="submit" className="rounded-md bg-accent px-3 py-2 text-[13px] font-medium text-[#171105]">
